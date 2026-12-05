@@ -1,0 +1,244 @@
+rules_version = '2';
+
+// Aucune règle générique : tout chemin qui n'est pas explicitement autorisé ci-dessous est refusé.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMe(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function hasExactly(keys) {
+      return incoming().keys().hasAll(keys) && incoming().keys().hasOnly(keys);
+    }
+
+    function isPseudo(v) {
+      return v is string && v.size() >= 2 && v.size() <= 20;
+    }
+
+    function isIntBetween(v, min, max) {
+      return v is int && v >= min && v <= max;
+    }
+
+    // Les dates sont des Date.now() du client : 5 minutes de tolérance pour le décalage d'horloge.
+    function isRecentMillis(v) {
+      return v is int && math.abs(v - request.time.toMillis()) < 5 * 60 * 1000;
+    }
+
+    // demoExpiresAt() vise 7 jours ; le plafond à 8 jours empêche de garder des données indéfiniment.
+    function isExpiresAt(v) {
+      return v is timestamp && v > request.time && v < request.time + duration.value(8, 'd');
+    }
+
+    function isLevel(v) {
+      return v in ['Facile', 'Normal', 'Difficile', 'Expert'];
+    }
+
+    function isAvatar(v) {
+      return v == null
+        || (v is string && v.matches('/demo-photos/(caramel|pixel|choupi|roxy|bambou|flocon|kiwi|pompon)-1[.]jpg'));
+    }
+
+    // ---------------------------------------------------------------- joueurs
+    match /joueurs/{uid} {
+      allow read: if signedIn();
+
+      allow create: if isMe(uid)
+        && hasExactly(['pseudo', 'photo', 'createdAt', 'expiresAt'])
+        && isPseudo(incoming().pseudo)
+        && isAvatar(incoming().photo)
+        && incoming().createdAt == request.time
+        && isExpiresAt(incoming().expiresAt);
+
+      allow update: if isMe(uid)
+        && incoming().diff(resource.data).affectedKeys().hasOnly(['pseudo', 'photo'])
+        && isPseudo(incoming().pseudo)
+        && isAvatar(incoming().photo);
+    }
+
+    // --------------------------------------------------------------- presence
+    function isValidPresence() {
+      return incoming().keys().hasOnly(['online', 'lastActive', 'lastSeen', 'expiresAt'])
+        && incoming().online is bool
+        && incoming().lastSeen is int
+        && (!('lastActive' in incoming()) || incoming().lastActive is int);
+    }
+
+    match /presence/{uid} {
+      allow read: if signedIn();
+
+      // expiresAt obligatoire à la création : sans lui, une politique TTL ne supprimerait jamais le document.
+      allow create: if isMe(uid)
+        && isValidPresence()
+        && isExpiresAt(incoming().expiresAt);
+
+      allow update: if isMe(uid)
+        && isValidPresence()
+        && (!('expiresAt' in incoming().diff(resource.data).affectedKeys())
+            || isExpiresAt(incoming().expiresAt));
+    }
+
+    // ----------------------------------------------------------------- scores
+    match /scores/{scoreId} {
+      allow read: if signedIn();
+
+      // Le Puzzle enregistre son temps comme score et n'a pas de coups.
+      allow create: if signedIn()
+        && incoming().uid == request.auth.uid
+        && isPseudo(incoming().pseudo)
+        && isLevel(incoming().niveau)
+        && isIntBetween(incoming().time, 0, 100000)
+        && isIntBetween(incoming().score, 0, 200000)
+        && isRecentMillis(incoming().date)
+        && isExpiresAt(incoming().expiresAt)
+        && (
+          (incoming().jeu == 'memory'
+            && hasExactly(['uid', 'pseudo', 'jeu', 'niveau', 'moves', 'time', 'score', 'date', 'expiresAt'])
+            && isIntBetween(incoming().moves, 0, 10000))
+          || (incoming().jeu == 'puzzle'
+            && hasExactly(['uid', 'pseudo', 'jeu', 'niveau', 'time', 'score', 'date', 'expiresAt'])
+            && incoming().score == incoming().time)
+        );
+    }
+
+    // ------------------------------------------------------- scores_blindtest
+    match /scores_blindtest/{scoreId} {
+      allow read: if signedIn();
+
+      // 12 photos par partie, de 50 à 1000 points par bonne réponse.
+      allow create: if signedIn()
+        && hasExactly(['uid', 'pseudo', 'score', 'errors', 'correct', 'date', 'expiresAt'])
+        && incoming().uid == request.auth.uid
+        && isPseudo(incoming().pseudo)
+        && isIntBetween(incoming().correct, 0, 12)
+        && isIntBetween(incoming().errors, 0, 12)
+        && incoming().correct + incoming().errors <= 12
+        && isIntBetween(incoming().score, incoming().correct * 50, incoming().correct * 1000)
+        && isRecentMillis(incoming().date)
+        && isExpiresAt(incoming().expiresAt);
+    }
+
+    // ------------------------------------------------------------------ duels
+    function isValidDuelCreate() {
+      let d = incoming();
+      return signedIn()
+        && hasExactly(['challenger', 'opponent', 'participants', 'challengerPseudo', 'opponentPseudo',
+                       'game', 'level', 'mode', 'status', 'scores', 'date', 'expiresAt'])
+        && d.challenger == request.auth.uid
+        && d.opponent is string
+        && d.opponent != request.auth.uid
+        && d.participants == [request.auth.uid, d.opponent]
+        && exists(/databases/$(database)/documents/joueurs/$(d.opponent))
+        && isPseudo(d.challengerPseudo)
+        && d.opponentPseudo is string && d.opponentPseudo.size() >= 1 && d.opponentPseudo.size() <= 20
+        && d.game in ['memory', 'puzzle', 'blindtest']
+        && d.mode in ['realtime', 'async']
+        && isLevel(d.level)
+        && d.status == 'pending'
+        && d.scores is map
+        && d.scores.keys().hasAll(['challenger', 'opponent'])
+        && d.scores.keys().hasOnly(['challenger', 'opponent'])
+        && d.scores.challenger == null
+        && d.scores.opponent == null
+        && isRecentMillis(d.date)
+        && isExpiresAt(d.expiresAt);
+    }
+
+    // Un score ne s'écrit qu'une fois, sinon un joueur pourrait rejouer jusqu'à battre l'autre.
+    // 999999 est le temps d'abandon du Puzzle.
+    function isValidMyScore(before, after, myKey) {
+      return after.scores.diff(before.scores).affectedKeys().hasOnly([myKey])
+        && before.scores[myKey] == null
+        && isIntBetween(after.scores[myKey], 0, 999999);
+    }
+
+    // Le champ spectator n'existe pas encore à la création du duel, d'où le get avec {} par défaut.
+    function isValidMySpectator(before, after, myKey) {
+      let spec = after.spectator[myKey];
+      return after.spectator.diff(before.get('spectator', {})).affectedKeys().hasOnly([myKey])
+        && spec is map
+        && spec.keys().hasOnly(['boardCards', 'matchedPairs', 'totalPairs', 'cols', 'score', 'moves', 'time',
+                                'finished', 'photoIndex', 'totalPhotos', 'blurAmount', 'currentPhotoSrc',
+                                'errors', 'correct'])
+        && (!('boardCards' in spec) || (spec.boardCards is list && spec.boardCards.size() <= 60))
+        && (!('currentPhotoSrc' in spec) || (spec.currentPhotoSrc is string && spec.currentPhotoSrc.size() <= 100));
+    }
+
+    // Seul l'adversaire accepte. Un duel ne se termine que si les deux scores sont connus
+    // ou si l'auteur de la modification abandonne.
+    function isValidStatusChange(before, after, me) {
+      return (before.status == 'pending' && after.status == 'accepted' && before.opponent == me)
+        || (before.status in ['pending', 'accepted'] && after.status == 'refused')
+        || (before.status in ['pending', 'accepted'] && after.status == 'finished'
+            && (after.get('abandoned', null) == me
+                || (after.scores.challenger != null && after.scores.opponent != null)));
+    }
+
+    function isValidDuelUpdate() {
+      let before  = resource.data;
+      let after   = incoming();
+      let me      = request.auth.uid;
+      let myKey   = before.challenger == me ? 'challenger' : 'opponent';
+      let changed = after.diff(before).affectedKeys();
+      return changed.hasOnly(['status', 'acceptedAt', 'finishedAt', 'abandoned', 'scores', 'spectator'])
+        && before.status != 'refused'
+        && (!('scores' in changed) || isValidMyScore(before, after, myKey))
+        && (!('spectator' in changed) || isValidMySpectator(before, after, myKey))
+        && (!('status' in changed) || isValidStatusChange(before, after, me))
+        && (!('acceptedAt' in changed) || ('status' in changed && after.status == 'accepted' && after.acceptedAt is int))
+        && (!('finishedAt' in changed) || (after.status == 'finished' && after.finishedAt is int))
+        && (!('abandoned' in changed)
+            || (before.get('abandoned', null) == null && after.abandoned == me && after.status == 'finished'));
+    }
+
+    // Les requêtes de liste doivent filtrer sur participants (array-contains), sinon elles sont refusées.
+    match /duels/{duelId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow create: if isValidDuelCreate();
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participants
+        && isValidDuelUpdate();
+    }
+
+    // --------------------------------------------------------------- messages
+    function isValidMessage() {
+      let m = incoming();
+      return signedIn()
+        && hasExactly(['from', 'pseudo', 'text', 'type', 'date', 'expiresAt'])
+        && m.from == request.auth.uid
+        && isPseudo(m.pseudo)
+        && m.text is string && m.text.size() >= 1 && m.text.size() <= 500
+        && m.type in ['text', 'duel', 'system', 'duel_result']
+        && isRecentMillis(m.date)
+        && isExpiresAt(m.expiresAt);
+    }
+
+    // L'identifiant d'une conversation privée est « uidA_uidB », triés : un seul identifiant
+    // possible par paire, et les deux participants se lisent dans le chemin.
+    function isPrivateChatMember(chatId) {
+      let parts = chatId.split('_');
+      return signedIn()
+        && parts.size() == 2
+        && parts[0] < parts[1]
+        && request.auth.uid in parts;
+    }
+
+    match /chats/global/messages/{messageId} {
+      allow read: if signedIn();
+      allow create: if isValidMessage() && incoming().type == 'text';
+    }
+
+    match /chats/{chatId}/messages/{messageId} {
+      allow read: if isPrivateChatMember(chatId);
+      allow create: if isPrivateChatMember(chatId) && isValidMessage();
+    }
+  }
+}
