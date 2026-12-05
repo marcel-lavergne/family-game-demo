@@ -1,0 +1,82 @@
+.difficulty-overlay {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #1a1a2e, #16213e, #0f3460);
+  padding: 20px;
+}
+
+.difficulty-card {
+  background: white;
+  border-radius: 24px;
+  padding: 48px 40px;
+  text-align: center;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes popIn {
+  from { transform: scale(0.8); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+.difficulty-card h2 {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #2c3e50;
+  margin-bottom: 6px;
+}
+
+.difficulty-subtitle {
+  color: #aaa;
+  font-size: 0.95rem;
+  margin-bottom: 32px;
+  text-transform: capitalize;
+}
+
+.difficulty-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.difficulty-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 16px;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+.difficulty-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+}
+
+.difficulty-emoji {
+  font-size: 2rem;
+}
+
+.difficulty-label {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: white;
+}
+
+.difficulty-desc {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.difficulty-btn.easy   { background: linear-gradient(135deg, #11998e, #38ef7d); }
+.difficulty-btn.normal { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+.difficulty-btn.hard   { background: linear-gradient(135deg, #f7971e, #ffd200); }
+.difficulty-btn.expert { background: linear-gradient(135deg, #f953c6, #b91d73); }

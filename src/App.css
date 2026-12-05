@@ -1,0 +1,11 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: linear-gradient(160deg, #1a1a2e, #16213e, #0f3460);
+  min-height: 100vh;
+  overflow-y: auto;
+}

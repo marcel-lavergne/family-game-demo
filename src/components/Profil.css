@@ -1,0 +1,217 @@
+.profil-overlay {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #1a1a2e, #16213e, #0f3460);
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.profil-card {
+  background: white;
+  border-radius: 24px;
+  width: 100%;
+  max-width: 400px;
+  max-height: 90vh;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@keyframes popIn {
+  from { transform: scale(0.8); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+
+.profil-card__header {
+  padding: 28px 32px 0;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.profil-card__header h2 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #2c3e50;
+  margin-bottom: 6px;
+}
+
+.profil-name {
+  color: #11998e;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-transform: capitalize;
+  margin-bottom: 20px;
+}
+
+.profil-card__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 32px 16px;
+}
+
+.profil-card__body h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #2c3e50;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.profil-card__footer {
+  padding: 12px 32px 20px;
+  flex-shrink: 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+.profil-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid #eee;
+  border-radius: 12px;
+  font-size: 15px;
+  margin-bottom: 10px;
+  outline: none;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.profil-input:focus { border-color: #11998e; }
+
+.profil-error {
+  color: #e74c3c;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.profil-success {
+  color: #11998e;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.profil-btn {
+  width: 100%;
+  padding: 12px;
+  background: linear-gradient(135deg, #11998e, #38ef7d);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s;
+  margin-top: 4px;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.profil-btn:hover { transform: scale(1.03); }
+
+.back-btn {
+  width: 100%;
+  padding: 11px 20px;
+  background: none;
+  border: 2px solid #eee;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #888;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.back-btn:hover { border-color: #11998e; color: #11998e; }
+
+@media (max-width: 480px) {
+  .profil-card__header { padding: 20px 18px 0; }
+  .profil-card__body   { padding: 0 18px 12px; }
+  .profil-card__footer { padding: 10px 18px 16px; }
+}
+/* ── Photo de profil ── */
+.profil-avatar-img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #11998e;
+  margin-bottom: 8px;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+ 
+.profil-avatar-placeholder {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #f0f0f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  margin: 0 auto 8px;
+}
+ 
+.profil-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+ 
+.profil-photo-option {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+ 
+.profil-photo-option img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+ 
+.profil-photo-option:hover {
+  border-color: #11998e;
+  transform: scale(1.05);
+}
+ 
+.profil-photo-option.selected {
+  border-color: #11998e;
+  box-shadow: 0 0 0 2px #11998e40;
+}
+ 
+.profil-photo-check {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  background: #11998e;
+  color: white;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+}
+ 
+@media (max-width: 480px) {
+  .profil-photo-grid { grid-template-columns: repeat(3, 1fr); }
+}

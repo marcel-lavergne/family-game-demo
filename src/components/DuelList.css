@@ -1,0 +1,269 @@
+.duellist-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #1a1a2e, #16213e, #0f3460);
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.duellist-card {
+  background: white;
+  border-radius: 24px;
+  padding: 36px 32px;
+  width: 100%;
+  max-width: 460px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  box-sizing: border-box;
+}
+
+@keyframes popIn {
+  from { transform: scale(0.8); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+
+.duellist-card h2 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #2c3e50;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+/* ===== TABS ===== */
+.duellist-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  background: #f8f9fa;
+  padding: 5px;
+  border-radius: 14px;
+}
+
+.duellist-tab {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  background: transparent;
+  color: #aaa;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.duellist-tab.active {
+  background: white;
+  color: #11998e;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.duellist-badge {
+  background: #e74c3c;
+  color: white;
+  font-size: 10px;
+  font-weight: 800;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ===== LIST ===== */
+.duellist-empty {
+  color: #bbb;
+  font-size: 14px;
+  text-align: center;
+  padding: 30px 0;
+}
+
+.duellist-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.duellist-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f8f9fa;
+  transition: transform 0.15s;
+}
+
+.duellist-item:hover { transform: scale(1.01); }
+
+.duellist-item--pending {
+  background: linear-gradient(135deg, #fffbe6, #fff8d6);
+  border: 1px solid #ffd700;
+}
+
+.duellist-item__result {
+  font-size: 1.4rem;
+  flex-shrink: 0;
+  min-width: 28px;
+  text-align: center;
+}
+
+.duellist-item__info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.duellist-item__name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2c3e50;
+  text-transform: capitalize;
+}
+
+.duellist-item__meta {
+  font-size: 11px;
+  color: #aaa;
+  font-weight: 600;
+}
+
+.duellist-item__scores {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.duellist-item__actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.duellist-btn {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s;
+  font-family: 'Segoe UI', sans-serif;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.duellist-btn--accept {
+  background: linear-gradient(135deg, #11998e, #38ef7d);
+  color: white;
+}
+
+.duellist-btn--refuse {
+  background: #f8f9fa;
+  color: #e74c3c;
+  border: 1.5px solid #eee;
+}
+
+.duellist-btn:hover { transform: scale(1.05); }
+
+/* ===== BACK ===== */
+.duellist-back {
+  width: 100%;
+  padding: 11px;
+  background: none;
+  border: 2px solid #eee;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #888;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.duellist-challenger-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.duellist-challenges {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.duellist-challenge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.duellist-challenge-label {
+  font-size: 12px;
+  color: #555;
+  font-weight: 600;
+}
+
+.duellist-btn--refuse-sm {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f8f9fa;
+  color: #e74c3c;
+  border: 1.5px solid #eee;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s;
+  font-family: 'Segoe UI', sans-serif;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.duellist-btn--refuse-sm:hover { transform: scale(1.05); }
+
+.duellist-btn--refuse {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: transparent;
+  color: #e74c3c;
+  border: 1.5px solid #e74c3c;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: 'Segoe UI', sans-serif;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.duellist-btn--refuse:hover {
+  background: #e74c3c;
+  color: white;
+}
+
+.duellist-back:hover { border-color: #11998e; color: #11998e; }
+
+@media (max-width: 480px) {
+  .duellist-card { padding: 24px 16px; }
+}
