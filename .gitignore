@@ -1,0 +1,18 @@
+node_modules/
+build/
+.env
+.env.local
+.env.*.local
+.env.production
+
+# Journaux de la CLI Firebase et des émulateurs
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
+# Notes de travail locales, jamais publiées
+/CLAUDE.md
+.claude/
+*-debug.log
+npm-debug.log*
