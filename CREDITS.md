@@ -3,6 +3,8 @@
 Toutes les photos de `public/demo-photos/` viennent d'[Unsplash](https://unsplash.com) et sont utilisées selon la [licence Unsplash](https://unsplash.com/license) (gratuite, attribution non obligatoire mais appréciée).
 Elles sont téléchargées en 800 px de large.
 
+Ces photos ne sont pas couvertes par la licence MIT du code (voir [LICENSE](LICENSE)) : elles restent soumises à la licence Unsplash et appartiennent à leurs photographes.
+
 | Fichier | Membre | Photographe | Source |
 |---|---|---|---|
 | caramel-1.jpg | Caramel (chat roux) | Kabo | https://unsplash.com/photos/p6yH8VmGqxo |
