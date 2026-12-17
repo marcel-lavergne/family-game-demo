@@ -27,8 +27,8 @@ function MentionsLegales({ onBack }) {
         <h2>Qui héberge le site</h2>
         <ul>
           <li>
-            <strong>Le site</strong> : Netlify, Inc., 512 2nd Street, Suite 200,
-            San Francisco, CA 94107, États-Unis.
+            <strong>Le site</strong> : Netlify, Inc., 101 2nd Street, Suite 575,
+            San Francisco, CA 94105, États-Unis.
           </li>
           <li>
             <strong>Les données du jeu et la connexion</strong> : Google Firebase, un service de
