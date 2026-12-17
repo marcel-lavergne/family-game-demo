@@ -2,7 +2,7 @@
 
 > Trois jeux photo en temps réel (Memory, puzzle et blind test), avec classement, chat et duels entre joueurs.
 
-**[▶ Jouer à la démo]([LIEN DE LA DÉMO])** · pas de compte à créer : choisissez un pseudo et c'est parti.
+**[▶ Jouer à la démo](https://family-game-demo.netlify.app/)** · pas de compte à créer : choisissez un pseudo et c'est parti.
 Pour tester le chat et les duels seul, ouvrez la démo dans **deux onglets** : chaque onglet est un joueur différent.
 
 ![Aperçu du Memory](docs/apercu-memory.gif)
@@ -33,15 +33,15 @@ J'ai d'abord développé Family Game pour ma famille : nos photos, nos prénoms,
 - **Règles de sécurité Firestore**, testées avec l'émulateur Firebase (26 tests)
 - **Netlify** pour l'hébergement et le déploiement continu
 
-## Difficultés techniques résolues
+## Ce qui m'a donné du fil à retordre
 
-<!-- À RÉÉCRIRE AVEC MES MOTS : ce sont mes notes de départ -->
+**Les pièces du puzzle.** Sur ordinateur, ça marchait vite. Sur téléphone, c'était une autre histoire : la pièce « lâchait » le doigt dès qu'on glissait un peu vite, et la page défilait en même temps. J'ai fini par tout réécrire avec les Pointer Events, un seul code pour la souris et le doigt, en « capturant » le pointeur pour ne plus perdre la pièce en route. Il a aussi fallu régler l'aimantation : à quelle distance une pièce se colle à son emplacement, et quoi faire si l'emplacement est déjà pris (les deux pièces s'échangent).
 
-- **Le système de score du Memory.** Chaque paire rapporte des points selon le niveau (×1 à ×4), les combos ajoutent un bonus plafonné, une erreur coûte des points, et le temps est déduit à la fin. Il fallait aussi éviter qu'une victoire soit enregistrée deux fois à cause des rendus de React.
-- **La paire bonus.** Aux niveaux Difficile et Expert, trouver la paire bonus met le chrono en pause et dévoile une à une certaines cartes, puis les recache. Si elle est trouvée en dernier, la pénalité de temps est réduite.
-- **La synchronisation Firestore.** Le chat, la présence et les duels utilisent des écoutes en temps réel. En duel, chaque joueur publie sa progression pour que l'autre la suive en direct.
-- **La sécurité sans mot de passe.** Chaque joueur est identifié par un identifiant anonyme. Les règles Firestore vérifient que chacun n'écrit que ses propres données (scores, messages, sa partie du duel) et valident le format de chaque document. Les cas autorisés et interdits sont couverts par des tests.
-- **Le puzzle tactile.** Un seul code pour la souris et le doigt (Pointer Events), avec capture du pointeur pour ne pas perdre la pièce quand le doigt glisse.
+**Les duels.** Deux joueurs, deux écrans, une seule partie à arbitrer : c'est là que j'ai trouvé le plus de bugs. Un duel qui renvoyait au choix de la difficulté alors qu'elle était déjà choisie, un abandon enregistré au nom du mauvais joueur parce que le nettoyage de React se déclenchait aussi chez celui qui avait fini normalement… Au final, avant d'écrire quoi que ce soit, l'application relit l'état du duel dans Firestore, et j'ai séparé clairement les duels en direct et les duels en différé.
+
+**Le mode observateur.** C'est la partie dont je suis le plus content, et celle qui m'a pris le plus de temps. Au départ, on ne voyait le score de l'adversaire qu'à la fin de sa partie, donc le mode « observer » ne servait à rien. Maintenant, chaque joueur publie l'état de son plateau à chaque paire trouvée, et l'autre voit sa partie avancer en direct, carte par carte. Tout l'enjeu était d'envoyer assez d'infos pour que ce soit vivant, sans écrire dans la base à chaque milliseconde.
+
+**Trouver les idées.** Le code n'était pas toujours le plus dur. Il fallait aussi trouver ce qui donnerait envie à toute la famille de revenir jouer : la paire bonus qui dévoile une partie du plateau, les combos, les duels, le classement par niveau. Beaucoup d'idées sont venues en faisant tester l'appli à mes proches et en regardant où ils bloquaient ou s'ennuyaient.
 
 ## Lancer le projet en local
 

@@ -16,3 +16,6 @@ ui-debug.log
 .claude/
 *-debug.log
 npm-debug.log*
+
+# Vidéo source du GIF de docs/, trop lourde pour le dépôt
+docs/videogif.mp4
