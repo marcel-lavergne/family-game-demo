@@ -20,11 +20,14 @@ J'ai d'abord développé Family Game pour ma famille : nos photos, nos prénoms,
 - **Chat** global et privé en temps réel, avec la présence des joueurs (en ligne, absent).
 - **Duels** en direct (on suit la partie de l'adversaire pendant qu'il joue) ou en différé, avec gestion de l'abandon.
 - **Connexion anonyme** avec un pseudo, sans mot de passe.
+- **Profil** : pseudo modifiable (2 à 20 caractères) et avatar à choisir parmi 8 photos d'animaux, ou à retirer.
 - **Responsive** : jouable sur ordinateur et sur mobile.
 
-| Memory | Duel en direct | Classement |
+| Memory | Puzzle | Blind test |
 |---|---|---|
-| ![Memory](docs/memory.png) | ![Duel](docs/duel.png) | ![Classement](docs/scores.png) |
+| ![Partie de Memory en cours, niveau Difficile, avec des paires trouvées et les cartes bonus](docs/memory.png) | ![Puzzle de 9 pièces en cours, avec des pièces posées sur le plateau et d'autres autour](docs/puzzle.png) | ![Blind test : photo floue d'un animal à reconnaître, avec le score et le champ de réponse](docs/blindtest.png) |
+| **Chat et profil** | **Duel en direct** | **Classement** |
+| ![Page de profil avec le choix de l'avatar et du pseudo, et une conversation privée ouverte dans le chat](docs/chat-profil.png) | ![Duel en direct : scores des deux joueurs et plateau de l'adversaire suivi pendant sa partie](docs/duel.png) | ![Classement du Memory au niveau Facile, avec le meilleur score de chaque joueur](docs/scores.png) |
 
 ## Stack technique
 
