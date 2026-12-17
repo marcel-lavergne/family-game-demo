@@ -12,10 +12,11 @@ import GameHub          from './components/GameHub';
 import Memory           from './games/memory/Memory';
 import PuzzleGame       from './games/puzzle/PuzzleGame';
 import BlindTest        from './games/blindTest/BlindTest';
-import Chat             from './components/Chat';
+import Chat, { pruneStaleChatKeys } from './components/Chat';
 import DuelList         from './components/DuelList';
 import DuelWaiting      from './components/DuelWaiting';
 import DuelResult       from './components/DuelResult';
+import MentionsLegales, { MENTIONS_HASH } from './components/MentionsLegales';
 import './App.css';
 
 function App() {
@@ -31,6 +32,7 @@ function App() {
   const [currentDuel,       setCurrentDuel]       = useState(null);
   const [myDuels,           setMyDuels]           = useState([]);
   const [pendingLiveDuel,   setPendingLiveDuel]   = useState(null);
+  const [showMentions,      setShowMentions]      = useState(() => window.location.hash === MENTIONS_HASH);
 
   const uid = player?.uid;
 
@@ -54,6 +56,12 @@ function App() {
       if (!cancelled) setView('login');
     });
     return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => setShowMentions(window.location.hash === MENTIONS_HASH);
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   // Liste des joueurs en direct (un nouvel onglet apparaît tout de suite).
@@ -179,6 +187,7 @@ function App() {
   }, []);
 
   function handleLogin({ uid: newUid, pseudo, photo }) {
+    pruneStaleChatKeys(newUid);
     localStorage.setItem(`loginTime_${newUid}`, Date.now().toString());
     setPlayer({ uid: newUid, pseudo });
     setPlayerPhoto(photo);
@@ -190,6 +199,13 @@ function App() {
     setView(dest);
   }
 
+  // pushState ne déclenche pas hashchange : l'état est mis à jour à la main.
+  function closeMentions() {
+    window.history.pushState(null, '', window.location.pathname + window.location.search);
+    setShowMentions(false);
+  }
+
+  if (showMentions)       return <MentionsLegales onBack={closeMentions} />;
   if (view === 'loading') return null;
   if (view === 'login')   return <Login onLogin={handleLogin} />;
 

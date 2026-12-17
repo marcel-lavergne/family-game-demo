@@ -1,0 +1,83 @@
+.mentions-overlay {
+  min-height: 100vh;
+  background: linear-gradient(160deg, #1a1a2e, #16213e, #0f3460);
+  padding: 32px 16px;
+  box-sizing: border-box;
+}
+
+.mentions-card {
+  background: white;
+  border-radius: 24px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 40px;
+  box-sizing: border-box;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  color: #2c3e50;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.mentions-card h1 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  margin: 16px 0 4px;
+}
+
+.mentions-date {
+  color: #999;
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+.mentions-card h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 28px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.mentions-card p,
+.mentions-card ul {
+  margin: 0 0 10px;
+}
+
+.mentions-card ul {
+  padding-left: 20px;
+}
+
+.mentions-card li {
+  margin-bottom: 6px;
+}
+
+.mentions-card a {
+  color: #11998e;
+  font-weight: 600;
+}
+
+.mentions-back {
+  background: none;
+  border: 2px solid #eee;
+  border-radius: 12px;
+  padding: 8px 16px;
+  color: #666;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.mentions-back:hover {
+  border-color: #11998e;
+  color: #11998e;
+}
+
+.mentions-back--bottom {
+  margin-top: 24px;
+}
+
+@media (max-width: 600px) {
+  .mentions-card {
+    padding: 24px 20px;
+  }
+}

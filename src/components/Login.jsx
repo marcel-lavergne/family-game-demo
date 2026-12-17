@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { signInAnonymously } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db, demoExpiresAt } from '../firebase';
+import { MENTIONS_HASH } from './MentionsLegales';
 import './Login.css';
 
 export const PSEUDO_MIN = 2;
@@ -64,6 +65,7 @@ function Login({ onLogin }) {
         <p className="login-hint">
           Ouvre un 2e onglet pour jouer contre toi-même.
         </p>
+        <a href={MENTIONS_HASH} className="login-legal">Mentions légales</a>
       </div>
     </div>
   );

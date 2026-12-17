@@ -32,6 +32,21 @@ function getLoginTime(uid) {
   return parseInt(localStorage.getItem(`loginTime_${uid}`) || '0', 10);
 }
 
+const STALE_SESSION_AGE = 24 * 60 * 60 * 1000;
+
+// localStorage est partagé entre les onglets, chacun étant un joueur différent : retirer
+// les clés d'un onglet encore ouvert ferait réapparaître tous ses messages comme non lus.
+// Seules les clés des sessions de plus de 24 h sont donc retirées.
+export function pruneStaleChatKeys(currentUid) {
+  const now  = Date.now();
+  const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+  keys.forEach((key) => {
+    const match = /^(?:loginTime|lastseen)_(.+)$/.exec(key || '');
+    if (!match || match[1] === currentUid) return;
+    if (now - getLoginTime(match[1]) > STALE_SESSION_AGE) localStorage.removeItem(key);
+  });
+}
+
 function getTimestamp(date) {
   if (!date) return 0;
   if (typeof date === 'number') return date;

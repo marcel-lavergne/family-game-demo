@@ -16,8 +16,22 @@ function Profil({ player, playerPhoto, onBack }) {
   const [success, setSuccess]           = useState('');
   const [savingPhoto, setSavingPhoto]   = useState(false);
   const [photoSuccess, setPhotoSuccess] = useState('');
+  const [copyLabel, setCopyLabel]       = useState('Copier');
 
   const playerRef = doc(db, 'joueurs', player.uid);
+  // Les pseudos ne sont pas uniques : cet identifiant permet de retrouver les données
+  // d'un joueur qui en demande la suppression.
+  const shortId = player.uid.slice(0, 6);
+
+  async function copyShortId() {
+    try {
+      await navigator.clipboard.writeText(shortId);
+      setCopyLabel('Copié !');
+    } catch {
+      setCopyLabel('Copie impossible');
+    }
+    setTimeout(() => setCopyLabel('Copier'), 2000);
+  }
 
   async function savePhoto(url) {
     setSavingPhoto(true);
@@ -68,6 +82,10 @@ function Profil({ player, playerPhoto, onBack }) {
           )}
           <h2>Mon profil</h2>
           <p className="profil-name">{player.pseudo}</p>
+          <p className="profil-id">
+            Identifiant : <code>{shortId}</code>
+            <button type="button" className="profil-id-copy" onClick={copyShortId}>{copyLabel}</button>
+          </p>
         </div>
 
         <div className="profil-card__body">

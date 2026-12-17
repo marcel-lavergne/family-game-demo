@@ -91,3 +91,15 @@
   font-size: 13px;
   margin-top: 18px;
 }
+
+.login-legal {
+  display: inline-block;
+  margin-top: 14px;
+  color: #aaa;
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.login-legal:hover {
+  color: #11998e;
+}

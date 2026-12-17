@@ -44,7 +44,30 @@
   font-size: 1.1rem;
   font-weight: 700;
   text-transform: capitalize;
+  margin-bottom: 6px;
+}
+
+.profil-id {
+  color: #999;
+  font-size: 12px;
   margin-bottom: 20px;
+}
+
+.profil-id code {
+  color: #2c3e50;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.profil-id-copy {
+  margin-left: 8px;
+  background: none;
+  border: 1px solid #11998e;
+  border-radius: 8px;
+  padding: 2px 8px;
+  color: #11998e;
+  font-size: 11px;
+  cursor: pointer;
 }
 
 .profil-card__body {
