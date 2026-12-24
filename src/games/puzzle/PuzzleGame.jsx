@@ -5,7 +5,7 @@ import { ALL_PHOTOS } from '../../demo/familyData';
 import { privateChatId, sendChatMessage } from '../../chatMessages';
 import useDuelForfeit from '../useDuelForfeit';
 import PuzzleDifficultyScreen from './PuzzleDifficultyScreen';
-import { calculerDisposition, disperserPieces } from './disposition';
+import { calculerDisposition, disperserPieces, repousserHorsDuPlateau } from './disposition';
 import Victory from '../../components/Victory';
 import Header from '../../components/Header';
 import './PuzzleGame.css';
@@ -207,7 +207,7 @@ function onPointerUp(e) {
   const cur  = piecesRef.current.find(p => p.id === drag.pieceId);
   if (!cur || !lyt) { draggingRef.current = null; setDragging(null); return; }
 
-  const { pieceW, pieceH, slotCenters, boardL, boardT, boardW, boardH, canvasW, canvasH } = lyt;
+  const { pieceW, pieceH, slotCenters } = lyt;
   const threshold = Math.min(pieceW, pieceH) * SNAP_RATIO;
 
   let nearestSlotId = null, nearestDist = Infinity;
@@ -248,22 +248,7 @@ function onPointerUp(e) {
   }
 
   if (!snapped) {
-    let nx = x - pieceW / 2, ny = y - pieceH / 2;
-    nx = Math.max(0, Math.min(nx, canvasW - pieceW));
-    ny = Math.max(0, Math.min(ny, canvasH - pieceH));
-    const mg = 2;
-    if (nx + pieceW > boardL - mg && nx < boardL + boardW + mg &&
-        ny + pieceH > boardT - mg && ny < boardT + boardH + mg) {
-      const dL = Math.abs(nx + pieceW - boardL), dR = Math.abs(nx - (boardL + boardW));
-      const dT = Math.abs(ny + pieceH - boardT), dB = Math.abs(ny - (boardT + boardH));
-      const mn = Math.min(dL, dR, dT, dB);
-      if (mn === dL)      nx = boardL - pieceW - 3;
-      else if (mn === dR) nx = boardL + boardW + 3;
-      else if (mn === dT) ny = boardT - pieceH - 3;
-      else                ny = boardT + boardH + 3;
-      nx = Math.max(0, Math.min(nx, canvasW - pieceW));
-      ny = Math.max(0, Math.min(ny, canvasH - pieceH));
-    }
+    const { x: nx, y: ny } = repousserHorsDuPlateau(x - pieceW / 2, y - pieceH / 2, lyt);
     piecesRef.current = piecesRef.current.map(p =>
       p.id === cur.id ? { ...p, poolX: nx, poolY: ny } : p
     );
