@@ -5,6 +5,7 @@ import { ALL_PHOTOS } from '../../demo/familyData';
 import { privateChatId, sendChatMessage } from '../../chatMessages';
 import useDuelForfeit from '../useDuelForfeit';
 import PuzzleDifficultyScreen from './PuzzleDifficultyScreen';
+import { calculerDisposition, disperserPieces } from './disposition';
 import Victory from '../../components/Victory';
 import Header from '../../components/Header';
 import './PuzzleGame.css';
@@ -36,31 +37,6 @@ function buildPieces(cols, rows) {
     for (let col = 0; col < cols; col++)
       pieces.push({ id: row * cols + col, col, row, placed: false, placedSlot: null, poolX: 0, poolY: 0 });
   return pieces.sort(() => Math.random() - 0.5);
-}
-
-function scatterPieces(pieces, canvasW, canvasH, boardL, boardT, boardW, boardH, pieceW, pieceH) {
-  const pad   = 6;
-  const stepX = pieceW + pad;
-  const stepY = pieceH + pad;
-  const slots = [];
-
-  for (let y = pad; y + pieceH <= canvasH - pad; y += stepY) {
-    for (let x = pad; x + pieceW <= canvasW - pad; x += stepX) {
-      const inBoard =
-        x + pieceW > boardL - pad &&
-        x          < boardL + boardW + pad &&
-        y + pieceH > boardT - pad &&
-        y          < boardT + boardH + pad;
-      if (!inBoard) slots.push({ x, y });
-    }
-  }
-
-  const shuffled = slots.sort(() => Math.random() - 0.5);
-  return pieces.map((p, i) => ({
-    ...p,
-    poolX: shuffled[i % Math.max(shuffled.length, 1)]?.x ?? pad,
-    poolY: shuffled[i % Math.max(shuffled.length, 1)]?.y ?? pad,
-  }));
 }
 
 function PuzzleGame({ player, onRefreshScores, onNavigate, pendingDuel }) {
@@ -104,24 +80,13 @@ function PuzzleGame({ player, onRefreshScores, onNavigate, pendingDuel }) {
     const canvasW = rect.width, canvasH = rect.height;
     // imgSize (state) plutôt qu'une ref : le layout est recalculé quand l'image a chargé.
     const imgRatio = imgSize ? imgSize.h / imgSize.w : 1;
-    const pByW = Math.floor(canvasW * 0.72 / cols);
-    const pByH = Math.floor((canvasH * 0.72 / rows) / imgRatio);
-    const pieceW = Math.max(Math.min(pByW, pByH), 16);
-    const pieceH = Math.max(Math.round(pieceW * imgRatio), 8);
-    const boardW = pieceW * cols, boardH = pieceH * rows;
-    const boardL = Math.round((canvasW - boardW) / 2);
-    const boardT = Math.round((canvasH - boardH) / 2);
-    const slotCenters = {};
-    for (let r = 0; r < rows; r++)
-      for (let c = 0; c < cols; c++)
-        slotCenters[r * cols + c] = {
-          cx: boardL + c * pieceW + pieceW / 2,
-          cy: boardT + r * pieceH + pieceH / 2,
-        };
+    // Une case de départ par pièce, placées ou non : la taille ne change pas au fil de la partie.
+    const disposition = calculerDisposition({ largeur: canvasW, hauteur: canvasH, cols, rows, ratioImage: imgRatio });
+    const { boardL, boardT, boardW, boardH, pieceW, pieceH, slotCenters, cases } = disposition;
     setLayout({ canvasW, canvasH, boardL, boardT, boardW, boardH, pieceW, pieceH, slotCenters });
     setPieces(prev => {
       const unplaced  = prev.filter(p => !p.placed);
-      const scattered = scatterPieces(unplaced, canvasW, canvasH, boardL, boardT, boardW, boardH, pieceW, pieceH);
+      const scattered = disperserPieces(unplaced, cases);
       const map       = Object.fromEntries(scattered.map(p => [p.id, p]));
       return prev.map(p => p.placed ? p : { ...p, poolX: map[p.id]?.poolX ?? p.poolX, poolY: map[p.id]?.poolY ?? p.poolY });
     });
