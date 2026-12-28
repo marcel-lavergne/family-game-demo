@@ -94,27 +94,52 @@
   border-radius: 2px;
 }
 
-/* ===== PIECES ===== */
+/* ===== PIECES =====
+   Le div d'une pièce a la taille et la place de la pièce elle-même ; son dessin (svg) déborde de la
+   taille d'un tenon de chaque côté. Seule l'image découpée par le contour reçoit le pointeur : un clic
+   dans le creux d'une pièce va au tenon de sa voisine, pas à la boîte rectangulaire de la pièce. */
 .puzzle-piece {
   box-sizing: border-box;
-  background-repeat: no-repeat;
-  border-radius: 2px;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+  pointer-events: none;
+}
+
+.puzzle-piece__dessin {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.puzzle-piece--pool .puzzle-piece__image,
+.puzzle-piece--placed .puzzle-piece__image {
+  pointer-events: visiblePainted;
+}
+.puzzle-piece__contour {
+  fill: none;
+  stroke: rgba(255,255,255,0.18);
+  stroke-width: 1;
+  pointer-events: none;
 }
 
 .puzzle-piece--pool {
   cursor: grab;
-  border: 1.5px solid rgba(255,255,255,0.22);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.45);
-  transition: transform 0.08s, box-shadow 0.08s;
+  transition: transform 0.08s;
   position: absolute;
+}
+.puzzle-piece--pool .puzzle-piece__dessin {
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45));
+}
+.puzzle-piece--pool .puzzle-piece__contour {
+  stroke: rgba(255,255,255,0.35);
+  stroke-width: 1.5;
 }
 .puzzle-piece--pool:hover {
   transform: scale(1.12) !important;
-  box-shadow: 0 5px 16px rgba(0,0,0,0.55);
   z-index: 50 !important;
+}
+.puzzle-piece--pool:hover .puzzle-piece__dessin {
+  filter: drop-shadow(0 5px 8px rgba(0,0,0,0.55));
 }
 
 .puzzle-piece--placed {
@@ -127,11 +152,15 @@
 
 .puzzle-piece--ghost {
   cursor: grabbing;
-  border: 2px solid rgba(255,255,255,0.7);
-  border-radius: 3px;
-  box-shadow: 0 10px 28px rgba(0,0,0,0.6);
   transform: scale(1.08);
   opacity: 0.95;
+}
+.puzzle-piece--ghost .puzzle-piece__dessin {
+  filter: drop-shadow(0 10px 14px rgba(0,0,0,0.6));
+}
+.puzzle-piece--ghost .puzzle-piece__contour {
+  stroke: rgba(255,255,255,0.7);
+  stroke-width: 2;
 }
 
 /* ===== MOBILE ===== */
