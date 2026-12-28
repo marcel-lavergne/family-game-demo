@@ -1,21 +1,9 @@
-import { calculerDisposition, casesLibres, disperserPieces, repousserHorsDuPlateau, ECART, TAILLE_MIN } from './disposition';
-
-// Un hasard rejouable à partir d'une graine (FNV-1a puis mulberry32), le même que hasardDepuis de v2,
-// que la démo n'a pas.
-function hasardDepuis(graine) {
-  let etat = 0x811c9dc5;
-  for (const caractere of String(graine)) {
-    etat ^= caractere.codePointAt(0);
-    etat = Math.imul(etat, 0x01000193) >>> 0;
-  }
-  return () => {
-    etat = (etat + 0x6d2b79f5) >>> 0;
-    let t = etat;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import {
+  calculerDisposition, casesLibres, disperserPieces, repousserHorsDuPlateau, ECART, TAILLE_MIN,
+  recouvrement as partCouverte, caseLibreLaPlusProche, placerSansEmpiler, MARGE_TENON, margesDe, melanger,
+} from './disposition';
+import { hasardDepuis } from './hasard.testutil';
+import { tirerFormes, TENON } from './formes';
 
 const NIVEAUX = [['facile', 3], ['normal', 4], ['difficile', 5], ['expert', 6]];
 // Les écrans de PZ1 et le canevas qu'y laisse le jeu (mesuré dans Chrome, sous l'en-tête et les compteurs),
@@ -234,5 +222,379 @@ describe('repousserHorsDuPlateau (pièce lâchée hors d’une case)', () => {
         expect(p.x >= 0 && p.y >= 0 && p.x + l.pieceW <= largeur && p.y + l.pieceH <= hauteur).toBe(true);
       }
     }
+  });
+});
+
+describe('écarts (contrôle de PZ1, « Tests à ajouter » 4)', () => {
+  it.each(ECRANS)('%s : deux cases voisines sont séparées d’au moins ECART', (_, largeur, hauteur) => {
+    for (const [, n] of NIVEAUX) for (const ratioImage of PHOTOS) {
+      const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage });
+      const parLigne = {};
+      for (const c of d.cases) (parLigne[c.y] ??= []).push(c.x);
+      const lignes = Object.keys(parLigne).map(Number).sort((a, b) => a - b);
+      for (const y of lignes) {
+        const xs = parLigne[y].sort((a, b) => a - b);
+        for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(d.pieceW + ECART);
+        expect(xs[0]).toBeGreaterThanOrEqual(ECART);
+      }
+      for (let i = 1; i < lignes.length; i++) expect(lignes[i] - lignes[i - 1]).toBeGreaterThanOrEqual(d.pieceH + ECART);
+    }
+  });
+
+  it('plateau en haut : à ECART du bord, pas collé', () => {
+    const d = calculerDisposition({ largeur: 340, hauteur: 526, cols: 3, rows: 3, ratioImage: 1 });
+    expect(d.position).toBe('haut');
+    expect(d.boardT).toBe(ECART);
+  });
+
+  it('repousserHorsDuPlateau : une pièce qui frôle le plateau (moins de 2 px) en est écartée d’au moins 2 px', () => {
+    const l = { pieceW: 100, pieceH: 80, boardL: 300, boardT: 250, boardW: 400, boardH: 320, canvasW: 1000, canvasH: 820 };
+    for (const ecart of [0, 0.5, 1, 1.5]) {
+      const gauche = repousserHorsDuPlateau(l.boardL - l.pieceW - ecart, 300, l);
+      expect(l.boardL - (gauche.x + l.pieceW)).toBeGreaterThanOrEqual(2);
+      const dessous = repousserHorsDuPlateau(400, l.boardT + l.boardH + ecart, l);
+      expect(dessous.y - (l.boardT + l.boardH)).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+describe('pièce lâchée sur une autre (B1)', () => {
+  const W = 40, H = 50;
+  const cases = [{ x: 0, y: 0 }, { x: 46, y: 0 }, { x: 92, y: 0 }, { x: 0, y: 56 }, { x: 46, y: 56 }];
+  const layout = { pieceW: W, pieceH: H, cases };
+
+  it('recouvrement : part de la pièce couverte', () => {
+    expect(partCouverte({ x: 0, y: 0 }, { x: 0, y: 0 }, W, H)).toBe(1);
+    expect(partCouverte({ x: 0, y: 0 }, { x: 20, y: 25 }, W, H)).toBe(0.25);
+    expect(partCouverte({ x: 0, y: 0 }, { x: 40, y: 0 }, W, H)).toBe(0);
+    expect(partCouverte({ x: 0, y: 0 }, { x: 4, y: 0 }, W, H)).toBeCloseTo(0.9);
+  });
+
+  it('caseLibreLaPlusProche : la plus proche parmi celles qu’aucune pièce ne couvre', () => {
+    const autres = [{ x: 46, y: 0 }, { x: 0, y: 56 }];
+    expect(caseLibreLaPlusProche(50, 5, cases, autres, W, H)).toEqual({ x: 92, y: 0 });
+    expect(caseLibreLaPlusProche(40, 50, cases, autres, W, H)).toEqual({ x: 46, y: 56 });
+    expect(caseLibreLaPlusProche(0, 0, cases, autres, W, H)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('caseLibreLaPlusProche : une pièce posée de travers rend aussi ses cases indisponibles', () => {
+    const autres = [{ x: 23, y: 0 }]; // à cheval sur les deux premières cases
+    expect(caseLibreLaPlusProche(10, 0, cases, autres, W, H)).toEqual({ x: 0, y: 56 });
+  });
+
+  it('caseLibreLaPlusProche : toutes les cases couvertes à plus de 10 %, null (B4) ; aucune case, null', () => {
+    const autres = cases.map((c, i) => (i === 2 ? { x: c.x + 30, y: c.y } : c)); // case 2 couverte à 25 %
+    expect(caseLibreLaPlusProche(0, 0, cases, autres, W, H)).toBeNull();
+    expect(caseLibreLaPlusProche(0, 0, [], autres, W, H)).toBeNull();
+  });
+
+  it('caseLibreLaPlusProche : une case couverte à 10 % au plus convient, s’il n’y a pas mieux', () => {
+    const autres = cases.map((c, i) => (i === 2 ? { x: c.x + 36, y: c.y } : c)); // case 2 couverte à 10 %
+    expect(caseLibreLaPlusProche(0, 0, cases, autres, W, H)).toEqual({ x: 92, y: 0 });
+  });
+
+  it('B4 : toutes les cases couvertes à plus de 10 %, le résultat ne recouvre aucune pièce à plus de 10 %', () => {
+    // Les pièces à cheval sur deux cases voisines : chaque case est couverte à 40 % au moins.
+    const bac = [{ x: 23, y: 0 }, { x: 69, y: 0 }, { x: 115, y: 0 }, { x: 23, y: 56 }, { x: 69, y: 56 }];
+    const cinq = [...cases, { x: 92, y: 56 }];
+    for (const c of cinq) expect(bac.some((o) => partCouverte(c, o, W, H) > 0.1)).toBe(true);
+    for (const [x, y] of [[23, 0], [60, 10], [30, 56], [110, 5]]) { // lâchée sur une pièce du bac
+      expect(caseLibreLaPlusProche(x, y, cinq, bac, W, H)).toBeNull();
+      const r = placerSansEmpiler(x, y, bac, { pieceW: W, pieceH: H, cases: cinq });
+      expect(r).toBeNull(); // sur une pièce, sans case : le jeu la remet à sa place d'avant
+    }
+  });
+
+  it('placerSansEmpiler : sur une autre pièce, va sur la case libre la plus proche', () => {
+    const autres = [{ x: 46, y: 0 }];
+    expect(placerSansEmpiler(50, 0, autres, layout)).toEqual({ x: 92, y: 0 });
+    expect(placerSansEmpiler(40, 3, autres, layout)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('placerSansEmpiler : à côté d’une pièce, ou à peine dessus (10 % au plus), elle reste où on l’a lâchée', () => {
+    const autres = [{ x: 46, y: 0 }];
+    expect(placerSansEmpiler(200, 200, autres, layout)).toEqual({ x: 200, y: 200 });
+    expect(placerSansEmpiler(10, 0, autres, layout)).toEqual({ x: 10, y: 0 }); // 4 px sur 40 : 10 %
+    expect(placerSansEmpiler(11, 0, autres, layout)).toEqual({ x: 0, y: 0 });  // 5 px : 12,5 %
+  });
+
+  it('placerSansEmpiler : sur une pièce et sans case (layout incomplet), null ; à côté, garde la position', () => {
+    expect(placerSansEmpiler(46, 0, [{ x: 46, y: 0 }], { pieceW: W, pieceH: H })).toBeNull();
+    expect(placerSansEmpiler(146, 0, [{ x: 46, y: 0 }], { pieceW: W, pieceH: H })).toEqual({ x: 146, y: 0 });
+  });
+
+  it.each(ECRANS)('%s : quoi qu’on lâche sur quoi, aucune pièce n’en couvre une autre de plus de 10 %', (_, largeur, hauteur) => {
+    for (const [, n] of NIVEAUX) {
+      const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage: 4 / 3 });
+      const pieces = disperserPieces(piecesDe(n), d.cases, hasardDepuis(`b1-${largeur}-${n}`))
+        .map((p) => ({ x: p.poolX, y: p.poolY }));
+      const hasard = hasardDepuis(`lacher-${largeur}-${n}`);
+      for (let essai = 0; essai < 30; essai++) {
+        const i = Math.floor(hasard() * pieces.length), j = Math.floor(hasard() * pieces.length);
+        if (i === j) continue;
+        const autres = pieces.filter((_p, k) => k !== i);
+        // lâchée sur la pièce j, un peu décalée
+        // null : aucune place ne convient, la pièce garde sa place (comme dans le jeu)
+        pieces[i] = placerSansEmpiler(pieces[j].x + (hasard() - 0.5) * d.pieceW, pieces[j].y, autres, d) ?? pieces[i];
+        for (const o of autres) expect(partCouverte(pieces[i], o, d.pieceW, d.pieceH)).toBeLessThanOrEqual(0.1);
+      }
+    }
+  });
+});
+
+// PZ2b : les tenons débordent de la pièce de marge px de chaque côté. Les critères de PZ1 valent pour la
+// boîte de la pièce, tenons compris (pièce + 2 marges), avec la marge que passe le jeu (MARGE_TENON).
+describe('PZ1 avec les tenons de PZ2b (MARGE_TENON)', () => {
+  const boiteDe = (p, d) => ({ x: p.x - d.marge, y: p.y - d.marge, w: d.pieceW + 2 * d.marge, h: d.pieceH + 2 * d.marge });
+  const dansLeCanevas = (b, largeur, hauteur) => b.x >= 0 && b.y >= 0 && b.x + b.w <= largeur && b.y + b.h <= hauteur;
+  const surLePlateau = (b, d) => b.x + b.w > d.boardL && b.x < d.boardL + d.boardW
+    && b.y + b.h > d.boardT && b.y < d.boardT + d.boardH;
+
+  it('la marge est en px, la même sur les quatre côtés, prise sur le plus petit côté de la pièce', () => {
+    expect(MARGE_TENON).toBeGreaterThan(0);
+    for (const ratioImage of PHOTOS) {
+      const d = calculerDisposition({ largeur: 370, hauteur: 730, cols: 4, rows: 4, ratioImage, margeTenon: MARGE_TENON });
+      expect(d.marge).toBe(Math.ceil(Math.min(d.pieceW, d.pieceH) * MARGE_TENON));
+      expect(d.marge).toBeGreaterThan(0);
+    }
+    expect(calculerDisposition({ largeur: 370, hauteur: 730, cols: 4, rows: 4 }).marge).toBe(0);
+  });
+
+  describe.each(ECRANS)('%s', (_, largeur, hauteur) => {
+    it.each(NIVEAUX)('%s : au départ, chaque boîte a sa case, dans le canevas, hors du plateau, sans recouvrement', (__, n) => {
+      for (const ratioImage of PHOTOS) {
+        const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage, margeTenon: MARGE_TENON });
+        expect(d.cases.length).toBeGreaterThanOrEqual(n * n);
+        expect(d.pieceW).toBeGreaterThanOrEqual(24); // toujours assez grande pour un doigt
+        const boites = disperserPieces(piecesDe(n), d.cases, hasardDepuis(`pz2b-${largeur}-${n}-${ratioImage}`))
+          .map((p) => boiteDe({ x: p.poolX, y: p.poolY }, d));
+        for (const b of boites) {
+          expect(dansLeCanevas(b, largeur, hauteur)).toBe(true);
+          expect(surLePlateau(b, d)).toBe(false);
+        }
+        for (let i = 0; i < boites.length; i++)
+          for (let j = i + 1; j < boites.length; j++) expect(partCouverte(boites[i], boites[j], boites[i].w, boites[i].h)).toBe(0);
+      }
+    });
+
+    it('quoi qu’on lâche sur quoi, aucune boîte n’en couvre une autre de plus de 10 %', () => {
+      for (const [, n] of NIVEAUX) {
+        const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage: 4 / 3, margeTenon: MARGE_TENON });
+        const bw = d.pieceW + 2 * d.marge, bh = d.pieceH + 2 * d.marge;
+        const pieces = disperserPieces(piecesDe(n), d.cases, hasardDepuis(`pz2b-b1-${largeur}-${n}`))
+          .map((p) => ({ x: p.poolX, y: p.poolY }));
+        const hasard = hasardDepuis(`pz2b-lacher-${largeur}-${n}`);
+        for (let essai = 0; essai < 30; essai++) {
+          const i = Math.floor(hasard() * pieces.length), j = Math.floor(hasard() * pieces.length);
+          if (i === j) continue;
+          const autres = pieces.filter((_p, k) => k !== i);
+          pieces[i] = placerSansEmpiler(pieces[j].x + (hasard() - 0.5) * bw, pieces[j].y, autres, d) ?? pieces[i];
+          for (const o of autres) expect(partCouverte(pieces[i], o, bw, bh)).toBeLessThanOrEqual(0.1);
+        }
+      }
+    });
+
+    it('repousserHorsDuPlateau : où qu’on lâche une pièce, sa boîte reste dans le canevas, hors du plateau', () => {
+      for (const [, n] of NIVEAUX) for (const ratioImage of PHOTOS) {
+        const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage, margeTenon: MARGE_TENON });
+        for (let x = -20; x < largeur; x += 17) for (let y = -20; y < hauteur; y += 17) {
+          const b = boiteDe(repousserHorsDuPlateau(x, y, d), d);
+          expect(surLePlateau(b, d)).toBe(false);
+          expect(dansLeCanevas(b, largeur, hauteur)).toBe(true);
+        }
+      }
+    });
+  });
+
+  it('placerSansEmpiler : un tenon sur une voisine compte (10 % de la pièce, mais 36 % de la boîte)', () => {
+    const W = 40, H = 50, marge = 8;
+    const cases = [{ x: 0, y: 0 }, { x: 46, y: 0 }, { x: 200, y: 0 }];
+    const autres = [{ x: 46, y: 0 }];
+    // Sans marge, 4 px sur 40 : la pièce reste où on l'a lâchée.
+    expect(placerSansEmpiler(10, 0, autres, { pieceW: W, pieceH: H, cases })).toEqual({ x: 10, y: 0 });
+    // Avec marge, les boîtes se couvrent de 20 px sur 56 : elle va sur une case libre.
+    expect(placerSansEmpiler(10, 0, autres, { pieceW: W, pieceH: H, marge, cases })).toEqual({ x: 200, y: 0 });
+    // Loin de toute pièce, elle reste.
+    expect(placerSansEmpiler(120, 0, autres, { pieceW: W, pieceH: H, marge, cases })).toEqual({ x: 120, y: 0 });
+  });
+
+  it('repousserHorsDuPlateau : les tenons d’une pièce lâchée au bord du canevas ne dépassent pas', () => {
+    const l = { pieceW: 100, pieceH: 80, marge: 20, boardL: 300, boardT: 250, boardW: 400, boardH: 320, canvasW: 1000, canvasH: 820 };
+    expect(repousserHorsDuPlateau(0, 0, l)).toEqual({ x: 20, y: 20 });
+    expect(repousserHorsDuPlateau(990, 810, l)).toEqual({ x: 1000 - 100 - 20, y: 820 - 80 - 20 });
+    // Juste à gauche du plateau : la boîte (tenon compris) en est écartée de 3 px.
+    expect(repousserHorsDuPlateau(300 - 100 - 5, 300, l)).toEqual({ x: 300 - 3 - 20 - 100, y: 300 });
+  });
+});
+
+// Correction de PZ2b (contrôle de bernardo) : une pièce ne réserve la marge que du côté de ses tenons.
+describe('tenons : marge du côté des tenons seulement', () => {
+  it('la hauteur d’un tenon vaut 0,2 du plus petit côté de la pièce', () => {
+    expect(MARGE_TENON).toBe(0.2);
+    const d = calculerDisposition({ largeur: 370, hauteur: 730, cols: 4, rows: 4, ratioImage: 4 / 3, margeTenon: MARGE_TENON });
+    expect(d.marge).toBe(Math.ceil(Math.min(d.pieceW, d.pieceH) * 0.2));
+  });
+
+  it('margesDe : la marge du côté d’un tenon, rien ailleurs', () => {
+    expect(margesDe({ haut: true, droite: false, bas: false, gauche: true }, 9)).toEqual({ haut: 9, droite: 0, bas: 0, gauche: 9 });
+    expect(margesDe({ haut: false, droite: false, bas: false, gauche: false }, 9)).toEqual({ haut: 0, droite: 0, bas: 0, gauche: 0 });
+  });
+
+  // Les tenons d'une partie, dans un ordre mélangé comme celui des pièces du jeu.
+  const tenonsDe = (n, graine) => melanger(tirerFormes(n, n, hasardDepuis(graine)), hasardDepuis(`ordre-${graine}`))
+    .map((f) => ({ haut: f.haut === TENON, droite: f.droite === TENON, bas: f.bas === TENON, gauche: f.gauche === TENON }));
+  const boiteDe = (c, d, t) => {
+    const m = margesDe(t, d.marge);
+    return { x: c.x - m.gauche, y: c.y - m.haut, w: d.pieceW + m.gauche + m.droite, h: d.pieceH + m.haut + m.bas };
+  };
+  const part = (a, b) => {
+    const w = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+    const h = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    return (w * h) / (a.w * a.h);
+  };
+  const ECRANS_TENONS = [...ECRANS, ['canevas à 320 × 568', 300, 454]];
+
+  describe.each(ECRANS_TENONS)('%s', (_, largeur, hauteur) => {
+    it.each(NIVEAUX)('%s : pièces au moins aussi grandes, boîtes dans le canevas, hors du plateau, sans recouvrement', (__, n) => {
+      for (const ratioImage of PHOTOS) {
+        const tenons = tenonsDe(n, `${largeur}-${n}-${ratioImage}`);
+        const entree = { largeur, hauteur, cols: n, rows: n, ratioImage, margeTenon: MARGE_TENON };
+        const quatre = calculerDisposition(entree);
+        const d = calculerDisposition({ ...entree, tenons });
+        expect(d.pieceW).toBeGreaterThanOrEqual(quatre.pieceW);
+        expect(d.cases.length).toBeGreaterThanOrEqual(n * n);
+        // en bandes, cases[i] est la case de la pièce i ; sinon, chaque case réserve les quatre marges
+        const boites = d.parPiece
+          ? d.cases.map((c, i) => boiteDe(c, d, tenons[i]))
+          : d.cases.map((c) => boiteDe(c, d, { haut: true, droite: true, bas: true, gauche: true }));
+        for (const b of boites) {
+          expect(b.x >= 0 && b.y >= 0 && b.x + b.w <= largeur && b.y + b.h <= hauteur).toBe(true);
+          expect(b.x + b.w > d.boardL && b.x < d.boardL + d.boardW && b.y + b.h > d.boardT && b.y < d.boardT + d.boardH).toBe(false);
+        }
+        let pire = 0;
+        for (let i = 0; i < boites.length; i++)
+          for (let j = 0; j < boites.length; j++) if (i !== j) pire = Math.max(pire, part(boites[i], boites[j]));
+        expect(pire).toBe(0);
+      }
+    });
+  });
+
+  it('téléphone 360 × 640, photo carrée : les pièces grandissent nettement (Facile, Difficile)', () => {
+    for (const [n, avant] of [[3, 56], [5, 35]]) {
+      const entree = { largeur: 340, hauteur: 526, cols: n, rows: n, ratioImage: 1, margeTenon: MARGE_TENON };
+      expect(calculerDisposition(entree).pieceW).toBe(avant); // les quatre marges, comme en PZ2b
+      const d = calculerDisposition({ ...entree, tenons: tenonsDe(n, `gain-${n}`) });
+      expect(d.parPiece).toBe(true);
+      expect(d.pieceW).toBeGreaterThan(avant);
+    }
+  });
+
+  it('en bandes, deux voisines sont à ECART plus la marge des seuls tenons qui se font face ; une bande ne réserve en haut et en bas que pour ses tenons', () => {
+    let vus = 0, sansTenon = 0, serrees = 0;
+    for (const [largeur, hauteur] of [[340, 526], [370, 730], [300, 454]]) for (const n of [3, 4, 5, 6]) {
+      const tenons = tenonsDe(n, `ecarts-${largeur}-${n}`);
+      const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage: 1, margeTenon: MARGE_TENON, tenons });
+      if (!d.parPiece) continue;
+      const m = d.marge;
+      // Voisines d'une même bande, du même côté du plateau (cases[i] est la case de la pièce i).
+      const parPlace = d.cases.map((c, i) => ({ ...c, t: tenons[i] })).sort((p, q) => p.y - q.y || p.x - q.x);
+      for (let k = 0; k + 1 < parPlace.length; k++) {
+        const [a, b] = [parPlace[k], parPlace[k + 1]];
+        if (a.y !== b.y || (a.x < d.boardL && b.x > d.boardL)) continue;
+        const attendu = ECART + (a.t.droite ? m : 0) + (b.t.gauche ? m : 0);
+        expect(b.x - (a.x + d.pieceW)).toBe(attendu);
+        vus += 1;
+        if (!a.t.droite && !b.t.gauche) sansTenon += 1;
+      }
+      // Bandes : de l'une à l'autre, au moins ECART entre les boîtes ; ECART tout juste entre deux bandes qui
+      // se suivent, même quand leurs pièces n'ont pas toutes un tenon en bas (en haut).
+      const bandes = [...new Set(d.cases.map((c) => c.y))].sort((p, q) => p - q);
+      const de = (y) => d.cases.map((c, i) => ({ c, t: tenons[i] })).filter(({ c }) => c.y === y);
+      for (let k = 1; k < bandes.length; k++) {
+        const bas = Math.max(0, ...de(bandes[k - 1]).map(({ t }) => (t.bas ? m : 0)));
+        const haut = Math.max(0, ...de(bandes[k]).map(({ t }) => (t.haut ? m : 0)));
+        const ecart = bandes[k] - haut - (bandes[k - 1] + d.pieceH + bas);
+        expect(ecart).toBeGreaterThanOrEqual(ECART);
+        if (ecart === ECART && haut + bas < 2 * m) serrees += 1;
+      }
+    }
+    expect(vus).toBeGreaterThan(20);
+    expect(sansTenon).toBeGreaterThan(0); // des voisines sans tenon face à face : rien que ECART
+    expect(serrees).toBeGreaterThan(0);   // des bandes sans marge réservée pour des tenons absents
+  });
+
+  it('en bandes, les pièces sans tenon en haut passent d’abord : la première bande ne réserve rien en haut', () => {
+    let vues = 0;
+    for (const [largeur, hauteur] of [[340, 526], [370, 730], [300, 454]]) for (const n of [3, 4, 5, 6]) for (const r of [1, 4 / 3]) {
+      const tenons = tenonsDe(n, `groupes-${largeur}-${n}-${r}`);
+      const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage: r, margeTenon: MARGE_TENON, tenons });
+      if (!d.parPiece) continue;
+      const premiere = Math.min(...d.cases.map((c) => c.y));
+      expect(d.cases.map((c, i) => ({ c, t: tenons[i] })).filter(({ c }) => c.y === premiere).some(({ t }) => t.haut)).toBe(false);
+      vues += 1;
+    }
+    expect(vues).toBeGreaterThan(10);
+  });
+
+  it('en bandes, les pièces passent par groupe : sans tenon en haut ni en bas, puis en haut, puis en bas, puis les deux', () => {
+    let vues = 0;
+    for (const [largeur, hauteur] of [[340, 526], [370, 730], [300, 454]]) for (const n of [3, 4, 5, 6]) for (const r of [1, 4 / 3, 0.75]) {
+      const tenons = tenonsDe(n, `ordre-groupes-${largeur}-${n}-${r}`);
+      const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage: r, margeTenon: MARGE_TENON, tenons });
+      if (!d.parPiece) continue;
+      // Dans l'ordre où les pièces sont rangées : bande par bande, de gauche à droite.
+      const groupes = d.cases.map((c, i) => ({ c, g: (tenons[i].haut ? 1 : 0) + (tenons[i].bas ? 2 : 0) }))
+        .sort((p, q) => p.c.y - q.c.y || p.c.x - q.c.x).map(({ g }) => g);
+      expect(groupes).toEqual([...groupes].sort((p, q) => p - q));
+      vues += 1;
+    }
+    expect(vues).toBeGreaterThan(10);
+  });
+
+  it('bug 1 : une pièce relogée ne va que sur une case où sa boîte tient, dans le canevas et hors du plateau élargi de ECART', () => {
+    const W = 40, H = 50, m = 10;
+    const zone = { pieceW: W, pieceH: H, marge: m, canvasW: 400, canvasH: 300, boardL: 200, boardT: 20, boardW: 150, boardH: 200 };
+    const sans = { haut: 0, droite: 0, bas: 0, gauche: 0 };
+    const aGauche = { ...sans, gauche: m }, aDroite = { ...sans, droite: m };
+    const bord = { x: ECART, y: 100 }; // la case d'une pièce de bord sans tenon à gauche
+    expect(caseLibreLaPlusProche(0, 100, [bord], [], W, H, sans, zone)).toEqual(bord);
+    expect(caseLibreLaPlusProche(0, 100, [bord], [], W, H, aGauche, zone)).toBeNull(); // son tenon sortirait
+    const loin = { x: 60, y: 240 };
+    expect(caseLibreLaPlusProche(0, 100, [bord, loin], [], W, H, aGauche, zone)).toEqual(loin);
+    // à ECART du plateau pour une pièce sans tenon à droite ; un tenon à droite y toucherait le plateau élargi
+    const pres = { x: 200 - ECART - W, y: 100 };
+    expect(caseLibreLaPlusProche(150, 100, [pres], [], W, H, sans, zone)).toEqual(pres);
+    expect(caseLibreLaPlusProche(150, 100, [pres], [], W, H, aDroite, zone)).toBeNull();
+    // un tenon qui n'entre que dans la bande de ECART autour du plateau (3 px avant le plateau) compte aussi
+    const bande = { x: 200 - 3 - m - W, y: 100 };
+    expect(caseLibreLaPlusProche(150, 100, [bande], [], W, H, sans, zone)).toEqual(bande);
+    expect(caseLibreLaPlusProche(150, 100, [bande], [], W, H, aDroite, zone)).toBeNull();
+    // placerSansEmpiler, lâchée sur une autre pièce : seulement une case où sa boîte tient, sinon null
+    const autre = [{ x: 120, y: 240, marges: sans }];
+    expect(placerSansEmpiler(120, 240, autre, { ...zone, cases: [bord, loin] }, aGauche)).toEqual(loin);
+    expect(placerSansEmpiler(120, 240, autre, { ...zone, cases: [bord] }, aGauche)).toBeNull();
+    expect(placerSansEmpiler(120, 240, autre, { ...zone, cases: [bord] }, sans)).toEqual(bord);
+  });
+
+  it('placerSansEmpiler et caseLibreLaPlusProche avec les marges de chaque pièce : un côté sans tenon ne compte pas', () => {
+    const W = 40, H = 50, m = 10;
+    const sans = { haut: 0, droite: 0, bas: 0, gauche: 0 };
+    const aDroite = { ...sans, droite: m };
+    const cases = [{ x: 0, y: 0 }, { x: 200, y: 0 }];
+    // une voisine à 46 px, sans tenon : lâchée à 4 px d'elle, la pièce sans tenon reste où on la lâche
+    const voisine = [{ x: 46, y: 0, marges: sans }];
+    expect(placerSansEmpiler(2, 0, voisine, { pieceW: W, pieceH: H, marge: m, cases }, sans)).toEqual({ x: 2, y: 0 });
+    // avec un tenon à droite, sa boîte couvre la voisine de 6 px sur 50 (12 %) : elle va sur la case la moins couverte
+    expect(placerSansEmpiler(2, 0, voisine, { pieceW: W, pieceH: H, marge: m, cases }, aDroite)).toEqual({ x: 200, y: 0 });
+    expect(caseLibreLaPlusProche(5, 0, cases, [{ x: 50, y: 0, marges: sans }], W, H, aDroite)).toEqual({ x: 0, y: 0 });
+    expect(caseLibreLaPlusProche(5, 0, cases, [{ x: 44, y: 0, marges: sans }], W, H, aDroite)).toEqual({ x: 200, y: 0 });
+    // dans les deux sens : une petite boîte couverte à 20 % par une grande, qui ne l'est qu'à 9,5 %, compte
+    const toutes = { haut: m, droite: m, bas: m, gauche: m };
+    expect(placerSansEmpiler(58, 0, [{ x: 100, y: 0, marges: sans }], { pieceW: W, pieceH: H, marge: m, cases }, toutes))
+      .not.toEqual({ x: 58, y: 0 });
+    // repousserHorsDuPlateau : seul le côté à tenon garde sa marge au bord du canevas
+    const l = { pieceW: 100, pieceH: 80, marge: 20, boardL: 300, boardT: 250, boardW: 400, boardH: 320, canvasW: 1000, canvasH: 820 };
+    expect(repousserHorsDuPlateau(0, 0, l, { haut: 0, droite: 0, bas: 0, gauche: 0 })).toEqual({ x: 0, y: 0 });
+    expect(repousserHorsDuPlateau(0, 0, l, { haut: 20, droite: 0, bas: 0, gauche: 20 })).toEqual({ x: 20, y: 20 });
   });
 });
