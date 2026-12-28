@@ -293,6 +293,30 @@ describe('disposition dans le jeu', () => {
     expect(pireRecouvrement()).toBeLessThanOrEqual(0.1);
   });
 
+  // Contrôle de PZ1d, « Tests à ajouter » 5 : au doigt (et à la souris), poser une pièce, puis la lâcher hors case
+  // en haut d'un plateau « haut » (à ECART du haut du canevas, sans place au-dessus), où l'ancien code la
+  // remettait sur le plateau. Photo 9:16 : le coin commun à deux cases du haut est hors de portée d'aimantation.
+  it.each(['touch', 'mouse'])('plateau en haut (%s) : posée au centre de sa case, puis lâchée entre deux cases du haut, elle finit hors du plateau', (pointerType) => {
+    photo = { w: 600, h: 1067 };
+    lancer('Facile');
+    const pl = plateau();
+    expect(pl.y).toBe(ECART);
+    const [el, autre] = bac();
+    glisser(el, saCase(el), plateauEl(), pointerType);
+    expect(screen.getByText('1/9')).toBeTruthy();
+    const fond = fondDe(autre);
+    const { w } = boite(autre);
+    for (const [x, y] of [[pl.x + w, pl.y + 1], [pl.x + 2 * w, pl.y + 1], [pl.x + w, 2], [pl.x + 2 * w, 2]]) {
+      glisser(pieceDe(fond), { x, y }, plateauEl(), pointerType);
+      expect(screen.getByText('1/9')).toBeTruthy(); // pas aimantée
+      expect(fantome()).toBeNull();
+      const p = boite(pieceDe(fond));
+      expect(touche(p, pl)).toBe(false);
+      expect(dansLeCanevas(p)).toBe(true);
+      expect(pireRecouvrement()).toBeLessThanOrEqual(0.1);
+    }
+  });
+
   it.each(['mouse', 'touch'])('B1 (%s) : lâchée sur une autre pièce du bac, elle va sur une case libre', (pointerType) => {
     lancer('Difficile');
     const [el, autre] = bac();

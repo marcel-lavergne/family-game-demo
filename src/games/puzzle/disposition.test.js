@@ -1,6 +1,6 @@
 import {
   calculerDisposition, casesLibres, disperserPieces, repousserHorsDuPlateau, ECART, TAILLE_MIN,
-  recouvrement as partCouverte, caseLibreLaPlusProche, placerSansEmpiler, MARGE_TENON, margesDe, melanger,
+  recouvrement as partCouverte, caseLibreLaPlusProche, placerSansEmpiler, MARGE_TENON, margesDe, melanger, boiteTient,
 } from './disposition';
 import { hasardDepuis } from './hasard.testutil';
 import { tirerFormes, TENON } from './formes';
@@ -596,5 +596,120 @@ describe('tenons : marge du côté des tenons seulement', () => {
     const l = { pieceW: 100, pieceH: 80, marge: 20, boardL: 300, boardT: 250, boardW: 400, boardH: 320, canvasW: 1000, canvasH: 820 };
     expect(repousserHorsDuPlateau(0, 0, l, { haut: 0, droite: 0, bas: 0, gauche: 0 })).toEqual({ x: 0, y: 0 });
     expect(repousserHorsDuPlateau(0, 0, l, { haut: 20, droite: 0, bas: 0, gauche: 20 })).toEqual({ x: 20, y: 20 });
+  });
+});
+
+// « Tests à ajouter » du contrôle de PZ1d (bernardo, 24 décembre) et bornes de boiteTient (réserve de PZ2b).
+describe('contrôle de PZ1d : écarts, plateau en haut, repli, melanger', () => {
+  it.each(ECRANS)('%s : chaque boîte de départ (tenons compris) est à ECART au moins des bords, du plateau et des autres', (_, largeur, hauteur) => {
+    for (const [, n] of NIVEAUX) for (const ratioImage of PHOTOS) for (const margeTenon of [0, MARGE_TENON]) {
+      const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage, margeTenon });
+      const boites = d.cases.map((c) => ({
+        x: c.x - d.marge, y: c.y - d.marge, w: d.pieceW + 2 * d.marge, h: d.pieceH + 2 * d.marge,
+      }));
+      // écart entre deux rectangles : le plus grand des écarts en x et en y (négatif s'ils se chevauchent)
+      const ecart = (a, b) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
+      const plateau = { x: d.boardL, y: d.boardT, w: d.boardW, h: d.boardH };
+      for (const b of boites) {
+        expect(b.x).toBeGreaterThanOrEqual(ECART);
+        expect(b.y).toBeGreaterThanOrEqual(ECART);
+        expect(largeur - (b.x + b.w)).toBeGreaterThanOrEqual(ECART);
+        expect(hauteur - (b.y + b.h)).toBeGreaterThanOrEqual(ECART);
+        expect(ecart(b, plateau)).toBeGreaterThanOrEqual(ECART);
+      }
+      for (let i = 0; i < boites.length; i++)
+        for (let j = i + 1; j < boites.length; j++) expect(ecart(boites[i], boites[j])).toBeGreaterThanOrEqual(ECART);
+    }
+  });
+
+  it('plateau en haut : boardT vaut ECART dans chaque disposition « haut » des écrans testés', () => {
+    let enHaut = 0;
+    for (const [, largeur, hauteur] of ECRANS) for (const [, n] of NIVEAUX) for (const ratioImage of PHOTOS) {
+      const d = calculerDisposition({ largeur, hauteur, cols: n, rows: n, ratioImage, margeTenon: MARGE_TENON });
+      const attendu = d.position === 'haut' ? ECART : Math.round((hauteur - d.boardH) / 2);
+      expect(d.boardT).toBe(attendu);
+      enHaut += d.position === 'haut' ? 1 : 0;
+    }
+    expect(enHaut).toBeGreaterThan(0);
+  });
+
+  it.each([[120, 120], [160, 200]])('canevas minuscule (%i × %i, expert) : pièces à TAILLE_MIN, plateau centré, pièce gardée dans le canevas', (largeur, hauteur) => {
+    const d = calculerDisposition({ largeur, hauteur, cols: 6, rows: 6, margeTenon: MARGE_TENON });
+    expect(d.pieceW).toBe(TAILLE_MIN);
+    expect(d.pieceH).toBe(TAILLE_MIN);
+    expect(d.position).toBe('centre');
+    expect(d.boardL).toBe(Math.round((largeur - d.boardW) / 2));
+    expect(d.boardT).toBe(Math.round((hauteur - d.boardH) / 2));
+    expect(d.cases.length).toBeLessThan(36);
+    // aucun côté du plateau n'a la place d'une pièce : repousserHorsDuPlateau la garde quand même dans le canevas
+    const l = { pieceW: 30, pieceH: 30, boardL: 10, boardT: 10, boardW: 100, boardH: 100, canvasW: 120, canvasH: 120 };
+    for (let x = -40; x <= 160; x += 5) for (let y = -40; y <= 160; y += 5) {
+      const p = repousserHorsDuPlateau(x, y, l);
+      expect(p.x >= 0 && p.y >= 0 && p.x + l.pieceW <= l.canvasW && p.y + l.pieceH <= l.canvasH).toBe(true);
+    }
+  });
+
+  it('canevas minuscule : 160 × 200 a 10 cases pour 36 pièces, chacune sert et la liste recommence ; 120 × 120 n’en a aucune, coin haut gauche', () => {
+    const d = calculerDisposition({ largeur: 160, hauteur: 200, cols: 6, rows: 6, margeTenon: MARGE_TENON });
+    expect(d.cases).toHaveLength(10);
+    const pieces = disperserPieces(piecesDe(6), d.cases, hasardDepuis('minuscule'));
+    expect(new Set(pieces.map((p) => `${p.poolX},${p.poolY}`)).size).toBe(10);
+    expect(pieces.every((p) => d.cases.some((c) => c.x === p.poolX && c.y === p.poolY))).toBe(true);
+    const rien = calculerDisposition({ largeur: 120, hauteur: 120, cols: 6, rows: 6, margeTenon: MARGE_TENON });
+    expect(rien.cases).toHaveLength(0);
+    expect(disperserPieces(piecesDe(6), rien.cases).every((p) => p.poolX === ECART && p.poolY === ECART)).toBe(true);
+  });
+
+  it('melanger : chacune des 6 permutations de 3 éléments sort d’un hasard scripté, la liste reçue ne change pas', () => {
+    // melanger tire j dans [0, i] avec i = 2 puis 1 : hasard() = (j + 0,5) / (i + 1) donne ce j.
+    const scripte = (...valeurs) => { let k = 0; return () => valeurs[k++]; };
+    const sorties = new Set();
+    for (const j2 of [0, 1, 2]) for (const j1 of [0, 1]) {
+      const liste = ['a', 'b', 'c'];
+      sorties.add(melanger(liste, scripte((j2 + 0.5) / 3, (j1 + 0.5) / 2)).join(''));
+      expect(liste).toEqual(['a', 'b', 'c']);
+    }
+    expect([...sorties].sort()).toEqual(['abc', 'acb', 'bac', 'bca', 'cab', 'cba']);
+    expect(melanger(['a', 'b', 'c'], () => 0.99)).toEqual(['a', 'b', 'c']); // le premier peut rester en place
+  });
+});
+
+describe('boiteTient : bornes (canevas et plateau élargi de ECART)', () => {
+  const W = 40, H = 50, m = 10;
+  const zone = { canvasW: 400, canvasH: 300, boardL: 200, boardT: 20, boardW: 150, boardH: 200 };
+  const sans = { haut: 0, droite: 0, bas: 0, gauche: 0 };
+  const tenons = { haut: m, droite: m, bas: m, gauche: m };
+
+  it('bord droit : la boîte peut toucher le bord, pas le dépasser d’un pixel', () => {
+    const y = 240; // sous le plateau élargi
+    expect(boiteTient({ x: 400 - W, y }, W, H, sans, zone)).toBe(true);
+    expect(boiteTient({ x: 400 - W + 1, y }, W, H, sans, zone)).toBe(false);
+    expect(boiteTient({ x: 400 - W - m, y }, W, H, tenons, zone)).toBe(true);
+    expect(boiteTient({ x: 400 - W - m + 1, y }, W, H, tenons, zone)).toBe(false);
+  });
+
+  it('haut et bas : la boîte, tenons compris, reste entre 0 et la hauteur du canevas', () => {
+    const x = 20; // à gauche du plateau élargi
+    expect(boiteTient({ x, y: 0 }, W, H, sans, zone)).toBe(true);
+    expect(boiteTient({ x, y: -1 }, W, H, sans, zone)).toBe(false);
+    expect(boiteTient({ x, y: m }, W, H, tenons, zone)).toBe(true);
+    expect(boiteTient({ x, y: m - 1 }, W, H, tenons, zone)).toBe(false);
+    expect(boiteTient({ x, y: 300 - H }, W, H, sans, zone)).toBe(true);
+    expect(boiteTient({ x, y: 300 - H + 1 }, W, H, sans, zone)).toBe(false);
+    expect(boiteTient({ x, y: 300 - H - m }, W, H, tenons, zone)).toBe(true);
+    expect(boiteTient({ x, y: 300 - H - m + 1 }, W, H, tenons, zone)).toBe(false);
+  });
+
+  it('plateau élargi de ECART à droite : la boîte commence à ECART du plateau au plus près', () => {
+    const droite = 200 + 150 + ECART, y = 100, large = { ...zone, canvasW: 500 };
+    expect(boiteTient({ x: droite, y }, W, H, sans, large)).toBe(true);
+    expect(boiteTient({ x: droite - 1, y }, W, H, sans, large)).toBe(false);
+    expect(boiteTient({ x: droite + m, y }, W, H, tenons, large)).toBe(true);
+    expect(boiteTient({ x: droite + m - 1, y }, W, H, tenons, large)).toBe(false);
+    // à gauche et au-dessous aussi
+    expect(boiteTient({ x: 200 - ECART - W, y }, W, H, sans, large)).toBe(true);
+    expect(boiteTient({ x: 200 - ECART - W + 1, y }, W, H, sans, large)).toBe(false);
+    expect(boiteTient({ x: 250, y: 20 + 200 + ECART }, W, H, sans, large)).toBe(true);
+    expect(boiteTient({ x: 250, y: 20 + 200 + ECART - 1 }, W, H, sans, large)).toBe(false);
   });
 });
